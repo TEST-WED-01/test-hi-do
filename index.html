@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ลงทะเบียนเข้าร่วมกิจกรรม - Event Registration</title>
-    <!-- Tailwind CSS CDN -->
+    <title>ระบบลงทะเบียนกิจกรรม (Event Registration System)</title>
+    <!-- Tailwind CSS CDN Script -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Font: Kanit & Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Google Font: Kanit, Inter & Pixel Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- QRCode.js Library -->
@@ -21,6 +21,7 @@
                 extend: {
                     fontFamily: {
                         sans: ['Kanit', 'Inter', 'sans-serif'],
+                        pixel: ['"Silkscreen"', '"Press Start 2P"', 'monospace'],
                     },
                     colors: {
                         brand: {
@@ -44,6 +45,37 @@
         }
         .gradient-bg {
             background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #311042 100%);
+        }
+        /* 8-Bit Pixel Game Card Styling */
+        .pixel-card {
+            background: #181825;
+            border: 4px solid #f5c2e7;
+            box-shadow: 6px 6px 0px #000000, 10px 10px 0px rgba(203, 166, 247, 0.4);
+            position: relative;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 0);
+            background-size: 10px 10px;
+        }
+        .pixel-badge {
+            box-shadow: 3px 3px 0px #000000;
+        }
+        .pixel-btn {
+            box-shadow: 4px 4px 0px #000000;
+            transition: all 0.1s ease;
+        }
+        .pixel-btn:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0px #000000;
+        }
+        .pixel-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px #000000;
+        }
+        @keyframes pixel-blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        .pixel-pulse {
+            animation: pixel-blink 1.2s infinite;
         }
     </style>
 </head>
@@ -197,7 +229,7 @@
                     <p class="text-slate-500 text-sm mt-1">กรอกอีเมลหรือเบอร์โทรศัพท์ที่ใช้ลงทะเบียนเพื่อดึงตั๋วของคุณ</p>
                 </div>
 
-                <div class="space-y-4 max-w-md mx-auto">
+                <div class="space-y-4 max-w-lg mx-auto">
                     <div class="relative">
                         <input type="text" id="searchInput" placeholder="เช่น 0812345678 หรือ somchai@example.com" 
                             class="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-sm">
@@ -205,7 +237,7 @@
                             <i class="fa-solid fa-search"></i>
                         </button>
                     </div>
-                    <div id="searchResults" class="mt-4"></div>
+                    <div id="searchResults" class="mt-6"></div>
                 </div>
             </div>
 
@@ -229,6 +261,18 @@
 
             <!-- Ticket Body -->
             <div class="p-6 space-y-4">
+                <!-- Queue Badge & Time Row -->
+                <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-3 flex justify-between items-center text-center">
+                    <div class="text-left">
+                        <span class="block text-[11px] text-indigo-500 uppercase font-bold tracking-wide">ลำดับคิวลงทะเบียน</span>
+                        <span id="ticketQueueNo" class="text-xl font-extrabold text-indigo-700 font-pixel">#000</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="block text-[11px] text-slate-400">เวลาลงทะเบียน</span>
+                        <span id="ticketTime" class="text-xs font-semibold text-slate-700"></span>
+                    </div>
+                </div>
+
                 <div class="text-center">
                     <div id="qrcode" class="flex justify-center p-3 bg-slate-50 border border-slate-100 rounded-2xl w-44 h-44 mx-auto items-center"></div>
                     <p class="text-xs text-slate-400 mt-2">รหัสลงทะเบียน: <span id="ticketRegId" class="font-mono font-bold text-slate-700"></span></p>
@@ -246,6 +290,10 @@
                     <div class="flex justify-between">
                         <span class="text-slate-500">เบอร์โทรศัพท์:</span>
                         <span id="ticketPhone" class="text-slate-700"></span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">สังกัด / หน่วยงาน:</span>
+                        <span id="ticketOrg" class="text-slate-700"></span>
                     </div>
                     <div class="flex justify-between">
                         <span class="text-slate-500">รอบที่เลือก:</span>
@@ -272,7 +320,7 @@
 
     <script>
         // 📌 ใส่ Web App URL ที่ได้จาก Google Apps Script Deploy ตรงนี้
-        const GAS_URL = 'https://script.google.com/macros/s/AKfycbz0o-zbCJiAyzRfQ0XfHqJuG3iClm7J8IR_K2CX3fcs_nIkfB_tEx8fWu2k3UJrISLMtw/exec';
+        const GAS_URL = 'https://script.google.com/macros/s/AKfycbx6nebzv46sJvJwjwQKriZidyKkuHF_ARQNWtbe9SbeU4fcgnRRPUhOwN76NhZktuSiJA/exec';
 
         // Tab Switching
         function switchTab(tab) {
@@ -330,7 +378,6 @@
             btnSpinner.classList.remove('hidden');
 
             try {
-                // Send data using text/plain payload to avoid CORS preflight options check issues in GAS
                 const response = await fetch(GAS_URL, {
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -350,12 +397,15 @@
                     // Reset form
                     document.getElementById('registrationForm').reset();
 
-                    // Show ticket
+                    // Show ticket modal with queue and registered time
                     showTicketModal({
                         regId: result.regId,
+                        queueNumber: result.queueNumber,
+                        registeredAt: result.registeredAt,
                         fullname,
                         email,
                         phone,
+                        organization,
                         session
                     });
                 } else {
@@ -375,9 +425,12 @@
         // Modal & QR Code Render
         function showTicketModal(data) {
             document.getElementById('ticketRegId').innerText = data.regId;
+            document.getElementById('ticketQueueNo').innerText = `#${String(data.queueNumber || 1).padStart(3, '0')}`;
+            document.getElementById('ticketTime').innerText = data.registeredAt || data.timestamp || 'เพิ่งลงทะเบียน';
             document.getElementById('ticketName').innerText = data.fullname;
             document.getElementById('ticketEmail').innerText = data.email;
             document.getElementById('ticketPhone').innerText = data.phone;
+            document.getElementById('ticketOrg').innerText = data.organization || '-';
             document.getElementById('ticketSession').innerText = data.session;
 
             // Generate QR Code
@@ -385,7 +438,7 @@
             qrContainer.innerHTML = '';
             
             new QRCode(qrContainer, {
-                text: JSON.stringify({ regId: data.regId, email: data.email }),
+                text: JSON.stringify({ regId: data.regId, email: data.email, queue: data.queueNumber }),
                 width: 140,
                 height: 140,
                 colorDark : "#1e1b4b",
@@ -428,34 +481,95 @@
                 return;
             }
 
-            resultsContainer.innerHTML = `<div class="text-center py-4 text-slate-500 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังค้นหาข้อมูล...</div>`;
+            resultsContainer.innerHTML = `<div class="text-center py-6 text-indigo-300 font-pixel text-xs animate-pulse">👾 LOADING PLAYER DATA...</div>`;
 
             try {
                 const response = await fetch(`${GAS_URL}?action=search&query=${encodeURIComponent(query)}`);
                 const result = await response.json();
 
                 if (result.status === 'success' && result.data) {
-                    const data = result.data;
+                    const d = result.data;
+                    const queueFormatted = `#${String(d.queueNumber).padStart(3, '0')}`;
+
+                    // Render Cute 8-Bit Retro Arcade Pass Card
                     resultsContainer.innerHTML = `
-                        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm text-left space-y-2">
-                            <div class="flex justify-between items-center border-b pb-2">
-                                <span class="font-bold text-slate-800">${data.fullname}</span>
-                                <span class="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">ลงทะเบียนแล้ว</span>
+                        <div class="pixel-card rounded-2xl p-5 sm:p-6 text-white text-left transition-all">
+                            
+                            <!-- Pixel Header Banner -->
+                            <div class="flex justify-between items-center border-b-2 border-dashed border-pink-400/40 pb-3 mb-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xl">👾</span>
+                                    <span class="font-pixel text-[11px] sm:text-xs text-pink-300 tracking-wider">EVENT PASS [8-BIT]</span>
+                                </div>
+                                <span class="bg-emerald-400 text-slate-900 font-pixel text-[9px] px-2 py-0.5 rounded pixel-badge font-bold flex items-center gap-1">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-900 pixel-pulse"></span> VERIFIED
+                                </span>
                             </div>
-                            <p class="text-xs text-slate-600"><i class="fa-solid fa-id-badge w-4 text-brand-500"></i> ${data.regId}</p>
-                            <p class="text-xs text-slate-600"><i class="fa-solid fa-clock w-4 text-brand-500"></i> ${data.session}</p>
-                            <button onclick="showTicketModal({regId:'${data.regId}', fullname:'${data.fullname}', email:'${data.email}', phone:'${data.phone}', session:'${data.session}'})" 
-                                class="w-full mt-2 bg-brand-50 hover:bg-brand-100 text-brand-600 font-medium py-2 rounded-xl text-xs transition flex items-center justify-center gap-1">
-                                <i class="fa-solid fa-qrcode"></i> แสดงตั๋ว E-Ticket
+
+                            <!-- Big Queue Number & Reg ID -->
+                            <div class="bg-slate-900/90 border-2 border-indigo-400/50 rounded-xl p-3 mb-4 flex justify-between items-center">
+                                <div>
+                                    <span class="block font-pixel text-[9px] text-indigo-300 uppercase">QUEUE NO. / ลำดับคิว</span>
+                                    <span class="font-pixel text-2xl sm:text-3xl text-yellow-300 tracking-wider">${queueFormatted}</span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="block font-pixel text-[9px] text-slate-400">PLAYER ID</span>
+                                    <span class="font-pixel text-xs sm:text-sm text-pink-400">${d.regId}</span>
+                                </div>
+                            </div>
+
+                            <!-- Full User Information Details -->
+                            <div class="space-y-2.5 text-xs sm:text-sm mb-5 text-slate-200">
+                                <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
+                                    <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-user text-pink-400 text-xs"></i> ชื่อ-นามสกุล:</span>
+                                    <span class="font-semibold text-white">${d.fullname}</span>
+                                </div>
+
+                                <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
+                                    <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-clock text-yellow-400 text-xs"></i> เวลาลงทะเบียน:</span>
+                                    <span class="font-mono text-yellow-200 text-xs">${d.timestamp}</span>
+                                </div>
+
+                                <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
+                                    <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-building text-cyan-400 text-xs"></i> สังกัด/หน่วยงาน:</span>
+                                    <span class="text-slate-200 truncate max-w-[180px]">${d.organization || '-'}</span>
+                                </div>
+
+                                <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
+                                    <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-gamepad text-emerald-400 text-xs"></i> รอบกิจกรรม:</span>
+                                    <span class="text-emerald-300 font-medium truncate max-w-[180px]">${d.session}</span>
+                                </div>
+
+                                <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
+                                    <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-utensils text-orange-400 text-xs"></i> อาหาร:</span>
+                                    <span class="text-slate-300">${d.dietary}</span>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-2 pt-1 text-xs text-slate-400">
+                                    <span class="truncate"><i class="fa-solid fa-envelope mr-1 text-indigo-400"></i> ${d.email}</span>
+                                    <span class="text-right truncate"><i class="fa-solid fa-phone mr-1 text-indigo-400"></i> ${d.phone}</span>
+                                </div>
+                            </div>
+
+                            <!-- Retro Action Button -->
+                            <button onclick="showTicketModal({regId:'${d.regId}', queueNumber:${d.queueNumber}, registeredAt:'${d.timestamp}', fullname:'${d.fullname}', email:'${d.email}', phone:'${d.phone}', organization:'${d.organization}', session:'${d.session}'})" 
+                                class="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-pixel text-xs py-3 rounded-xl pixel-btn flex items-center justify-center gap-2">
+                                <span>🎟️ SHOW DIGITAL E-TICKET</span>
                             </button>
                         </div>
                     `;
                 } else {
-                    resultsContainer.innerHTML = `<div class="text-center py-4 text-red-500 text-sm"><i class="fa-solid fa-circle-exclamation mr-1"></i>ไม่พบข้อมูลการลงทะเบียน</div>`;
+                    resultsContainer.innerHTML = `
+                        <div class="pixel-card rounded-2xl p-6 text-center text-pink-300">
+                            <div class="text-3xl mb-2">👾❌</div>
+                            <div class="font-pixel text-xs mb-1">PLAYER NOT FOUND</div>
+                            <div class="text-xs text-slate-400">ไม่พบข้อมูลการลงทะเบียนในระบบ</div>
+                        </div>
+                    `;
                 }
             } catch (err) {
                 console.error('Search error:', err);
-                resultsContainer.innerHTML = `<div class="text-center py-4 text-red-500 text-sm">เกิดข้อผิดพลาดในการเชื่อมต่อข้อมูล</div>`;
+                resultsContainer.innerHTML = `<div class="text-center py-4 text-red-400 font-pixel text-xs">ERROR CONNECTING TO SERVER</div>`;
             }
         }
 
