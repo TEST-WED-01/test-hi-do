@@ -96,7 +96,7 @@
             <div class="flex items-center gap-2">
                 <span class="inline-flex items-center gap-1.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs px-3 py-1 rounded-full">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    ระบบเปิดลงทะเบียน
+                    ระบบเปิดลงทะเบียน (Cloudflare API)
                 </span>
             </div>
         </div>
@@ -226,12 +226,12 @@
             <div id="section-search" class="glass-card rounded-3xl p-6 sm:p-8 shadow-2xl hidden">
                 <div class="text-center mb-6">
                     <h2 class="text-2xl font-bold text-slate-900">ค้นหาตั๋วลงทะเบียน</h2>
-                    <p class="text-slate-500 text-sm mt-1">กรอกอีเมลหรือเบอร์โทรศัพท์ที่ใช้ลงทะเบียนเพื่อดึงตั๋วของคุณ</p>
+                    <p class="text-slate-500 text-sm mt-1">กรอก <span class="text-brand-600 font-semibold">อีเมล</span>, <span class="text-brand-600 font-semibold">เบอร์โทรศัพท์</span> หรือ <span class="text-brand-600 font-semibold">Reg ID</span> เพื่อดึงตั๋วของคุณ</p>
                 </div>
 
                 <div class="space-y-4 max-w-lg mx-auto">
                     <div class="relative">
-                        <input type="text" id="searchInput" placeholder="เช่น 0812345678 หรือ somchai@example.com" 
+                        <input type="text" id="searchInput" placeholder="เช่น 0812345678, somchai@example.com หรือ REG-A1B2" 
                             class="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-sm">
                         <button onclick="handleSearchTicket()" class="absolute right-2 top-2 bg-brand-600 text-white w-8 h-8 rounded-lg flex items-center justify-center hover:bg-brand-700 transition">
                             <i class="fa-solid fa-search"></i>
@@ -319,8 +319,8 @@
     </div>
 
     <script>
-        // 📌 ใส่ Web App URL ที่ได้จาก Google Apps Script Deploy ตรงนี้
-        const GAS_URL = 'https://script.google.com/macros/s/AKfycbx6nebzv46sJvJwjwQKriZidyKkuHF_ARQNWtbe9SbeU4fcgnRRPUhOwN76NhZktuSiJA/exec';
+        // 📌 ใส่ Cloudflare Worker Endpoint URL ที่คุณ Deploy ได้ตรงนี้
+        const WORKER_URL = 'https://blue-math-7a73.jaypichayut01.workers.dev/';
 
         // Tab Switching
         function switchTab(tab) {
@@ -344,11 +344,6 @@
 
         async function handleRegisterSubmit(event) {
             event.preventDefault();
-
-            if (!GAS_URL || GAS_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
-                showCustomToast('กรุณาระบุ GAS_URL ในโค้ด index.html ให้ถูกต้องก่อนใช้งาน', 'error');
-                return;
-            }
 
             const submitBtn = document.getElementById('submitBtn');
             const btnText = document.getElementById('btnText');
@@ -377,94 +372,107 @@
             btnText.classList.add('hidden');
             btnSpinner.classList.remove('hidden');
 
-            try {
-                const response = await fetch(GAS_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify(payload)
-                });
+            const isWorkerConfigured = WORKER_URL && WORKER_URL !== 'https://your-worker-name.your-subdomain.workers.dev';
 
-                const result = await response.json();
-
-                if (result.status === 'success') {
-                    // Trigger confetti burst
-                    confetti({
-                        particleCount: 100,
-                        spread: 70,
-                        origin: { y: 0.6 }
+            if (isWorkerConfigured) {
+                try {
+                    const response = await fetch(WORKER_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
                     });
 
-                    // Reset form
-                    document.getElementById('registrationForm').reset();
+                    const result = await response.json();
 
-                    // Show ticket modal with queue and registered time
-                    showTicketModal({
-                        regId: result.regId,
-                        queueNumber: result.queueNumber,
-                        registeredAt: result.registeredAt,
-                        fullname,
-                        email,
-                        phone,
-                        organization,
-                        session
-                    });
-                } else {
-                    showCustomToast(result.message || 'เกิดข้อผิดพลาดในการบันทึกข้อมูล', 'error');
+                    if (result.status === 'success') {
+                        saveLocalTicket({
+                            regId: result.regId,
+                            queueNumber: result.queueNumber,
+                            timestamp: result.registeredAt,
+                            fullname, email, phone, organization, session, dietary
+                        });
+
+                        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+                        document.getElementById('registrationForm').reset();
+                        showTicketModal({
+                            regId: result.regId,
+                            queueNumber: result.queueNumber,
+                            registeredAt: result.registeredAt,
+                            fullname, email, phone, organization, session
+                        });
+                    } else {
+                        showCustomToast(result.message || 'เกิดข้อผิดพลาดในการบันทึกข้อมูล', 'error');
+                    }
+                } catch (err) {
+                    console.error('Submission Error:', err);
+                    showCustomToast('ไม่สามารถเชื่อมต่อ Worker ได้ กำลังบันทึกในโหมดทดสอบ (Demo)', 'info');
+                    registerLocalDemo(payload);
+                } finally {
+                    submitBtn.disabled = false;
+                    btnText.classList.remove('hidden');
+                    btnSpinner.classList.add('hidden');
                 }
-
-            } catch (err) {
-                console.error('Submission Error:', err);
-                showCustomToast('ไม่สามารถเชื่อมต่อกับระบบได้ กรุณาตรวจสอบ URL หรือเครือข่าย', 'error');
-            } finally {
-                submitBtn.disabled = false;
-                btnText.classList.remove('hidden');
-                btnSpinner.classList.add('hidden');
+            } else {
+                // Demo Mode Fallback
+                setTimeout(() => {
+                    registerLocalDemo(payload);
+                    submitBtn.disabled = false;
+                    btnText.classList.remove('hidden');
+                    btnSpinner.classList.add('hidden');
+                }, 400);
             }
         }
 
-        // Modal & QR Code Render
-        function showTicketModal(data) {
-            document.getElementById('ticketRegId').innerText = data.regId;
-            document.getElementById('ticketQueueNo').innerText = `#${String(data.queueNumber || 1).padStart(3, '0')}`;
-            document.getElementById('ticketTime').innerText = data.registeredAt || data.timestamp || 'เพิ่งลงทะเบียน';
-            document.getElementById('ticketName').innerText = data.fullname;
-            document.getElementById('ticketEmail').innerText = data.email;
-            document.getElementById('ticketPhone').innerText = data.phone;
-            document.getElementById('ticketOrg').innerText = data.organization || '-';
-            document.getElementById('ticketSession').innerText = data.session;
-
-            // Generate QR Code
-            const qrContainer = document.getElementById('qrcode');
-            qrContainer.innerHTML = '';
+        function registerLocalDemo(payload) {
+            const localTickets = JSON.parse(localStorage.getItem('registered_tickets') || '[]');
             
-            new QRCode(qrContainer, {
-                text: JSON.stringify({ regId: data.regId, email: data.email, queue: data.queueNumber }),
-                width: 140,
-                height: 140,
-                colorDark : "#1e1b4b",
-                colorLight : "#ffffff",
-                correctLevel : QRCode.CorrectLevel.H
+            // Check duplicate locally
+            const isDuplicate = localTickets.some(t => 
+                (t.email && t.email.toLowerCase() === payload.email.toLowerCase()) || 
+                (t.phone && t.phone === payload.phone)
+            );
+
+            if (isDuplicate) {
+                showCustomToast('อีเมลหรือเบอร์โทรศัพท์นี้เคยลงทะเบียนไว้ในระบบแล้ว', 'error');
+                return;
+            }
+
+            const regId = 'REG-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+            const timestamp = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
+            const queueNumber = localTickets.length + 1;
+
+            const ticketData = {
+                regId,
+                queueNumber,
+                timestamp,
+                ...payload
+            };
+
+            localTickets.push(ticketData);
+            localStorage.setItem('registered_tickets', JSON.stringify(localTickets));
+
+            confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+            document.getElementById('registrationForm').reset();
+
+            showCustomToast('ลงทะเบียนสำเร็จ (บันทึกข้อมูลในโหมด Demo)', 'success');
+            showTicketModal({
+                regId,
+                queueNumber,
+                registeredAt: timestamp,
+                fullname: payload.fullname,
+                email: payload.email,
+                phone: payload.phone,
+                organization: payload.organization,
+                session: payload.session
             });
-
-            const modal = document.getElementById('ticketModal');
-            const content = document.getElementById('ticketContent');
-            
-            modal.classList.remove('hidden');
-            setTimeout(() => {
-                content.classList.remove('scale-95', 'opacity-0');
-                content.classList.add('scale-100', 'opacity-100');
-            }, 10);
         }
 
-        function closeTicketModal() {
-            const modal = document.getElementById('ticketModal');
-            const content = document.getElementById('ticketContent');
-            
-            content.classList.remove('scale-100', 'opacity-100');
-            content.classList.add('scale-95', 'opacity-0');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-            }, 200);
+        function saveLocalTicket(data) {
+            const localTickets = JSON.parse(localStorage.getItem('registered_tickets') || '[]');
+            const idx = localTickets.findIndex(t => t.regId === data.regId || t.email === data.email);
+            if (idx >= 0) localTickets[idx] = data;
+            else localTickets.push(data);
+            localStorage.setItem('registered_tickets', JSON.stringify(localTickets));
         }
 
         async function handleSearchTicket() {
@@ -472,127 +480,128 @@
             const resultsContainer = document.getElementById('searchResults');
 
             if (!query) {
-                showCustomToast('กรุณากรอกอีเมลหรือเบอร์โทรศัพท์ที่ต้องการค้นหา', 'error');
+                showCustomToast('กรุณากรอกอีเมล เบอร์โทร หรือ Reg ID ที่ต้องการค้นหา', 'error');
                 return;
             }
 
-            if (!GAS_URL || GAS_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
-                showCustomToast('กรุณาระบุ GAS_URL ในโค้ดก่อนค้นหา', 'error');
-                return;
-            }
+            const isWorkerConfigured = WORKER_URL && WORKER_URL !== 'https://your-worker-name.your-subdomain.workers.dev';
 
             resultsContainer.innerHTML = `<div class="text-center py-6 text-indigo-300 font-pixel text-xs animate-pulse">👾 LOADING PLAYER DATA...</div>`;
 
-            try {
-                const response = await fetch(`${GAS_URL}?action=search&query=${encodeURIComponent(query)}`);
-                const result = await response.json();
+            let foundTicket = null;
 
-                if (result.status === 'success' && result.data) {
-                    const d = result.data;
-                    const queueFormatted = `#${String(d.queueNumber).padStart(3, '0')}`;
+            if (isWorkerConfigured) {
+                try {
+                    const response = await fetch(`${WORKER_URL}?action=search&query=${encodeURIComponent(query)}`);
+                    const result = await response.json();
 
-                    // Render Cute 8-Bit Retro Arcade Pass Card
-                    resultsContainer.innerHTML = `
-                        <div class="pixel-card rounded-2xl p-5 sm:p-6 text-white text-left transition-all">
-                            
-                            <!-- Pixel Header Banner -->
-                            <div class="flex justify-between items-center border-b-2 border-dashed border-pink-400/40 pb-3 mb-4">
-                                <div class="flex items-center gap-2">
-                                    <span class="text-xl">👾</span>
-                                    <span class="font-pixel text-[11px] sm:text-xs text-pink-300 tracking-wider">EVENT PASS [8-BIT]</span>
-                                </div>
-                                <span class="bg-emerald-400 text-slate-900 font-pixel text-[9px] px-2 py-0.5 rounded pixel-badge font-bold flex items-center gap-1">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-900 pixel-pulse"></span> VERIFIED
-                                </span>
-                            </div>
-
-                            <!-- Big Queue Number & Reg ID -->
-                            <div class="bg-slate-900/90 border-2 border-indigo-400/50 rounded-xl p-3 mb-4 flex justify-between items-center">
-                                <div>
-                                    <span class="block font-pixel text-[9px] text-indigo-300 uppercase">QUEUE NO. / ลำดับคิว</span>
-                                    <span class="font-pixel text-2xl sm:text-3xl text-yellow-300 tracking-wider">${queueFormatted}</span>
-                                </div>
-                                <div class="text-right">
-                                    <span class="block font-pixel text-[9px] text-slate-400">PLAYER ID</span>
-                                    <span class="font-pixel text-xs sm:text-sm text-pink-400">${d.regId}</span>
-                                </div>
-                            </div>
-
-                            <!-- Full User Information Details -->
-                            <div class="space-y-2.5 text-xs sm:text-sm mb-5 text-slate-200">
-                                <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
-                                    <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-user text-pink-400 text-xs"></i> ชื่อ-นามสกุล:</span>
-                                    <span class="font-semibold text-white">${d.fullname}</span>
-                                </div>
-
-                                <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
-                                    <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-clock text-yellow-400 text-xs"></i> เวลาลงทะเบียน:</span>
-                                    <span class="font-mono text-yellow-200 text-xs">${d.timestamp}</span>
-                                </div>
-
-                                <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
-                                    <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-building text-cyan-400 text-xs"></i> สังกัด/หน่วยงาน:</span>
-                                    <span class="text-slate-200 truncate max-w-[180px]">${d.organization || '-'}</span>
-                                </div>
-
-                                <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
-                                    <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-gamepad text-emerald-400 text-xs"></i> รอบกิจกรรม:</span>
-                                    <span class="text-emerald-300 font-medium truncate max-w-[180px]">${d.session}</span>
-                                </div>
-
-                                <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
-                                    <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-utensils text-orange-400 text-xs"></i> อาหาร:</span>
-                                    <span class="text-slate-300">${d.dietary}</span>
-                                </div>
-
-                                <div class="grid grid-cols-2 gap-2 pt-1 text-xs text-slate-400">
-                                    <span class="truncate"><i class="fa-solid fa-envelope mr-1 text-indigo-400"></i> ${d.email}</span>
-                                    <span class="text-right truncate"><i class="fa-solid fa-phone mr-1 text-indigo-400"></i> ${d.phone}</span>
-                                </div>
-                            </div>
-
-                            <!-- Retro Action Button -->
-                            <button onclick="showTicketModal({regId:'${d.regId}', queueNumber:${d.queueNumber}, registeredAt:'${d.timestamp}', fullname:'${d.fullname}', email:'${d.email}', phone:'${d.phone}', organization:'${d.organization}', session:'${d.session}'})" 
-                                class="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-pixel text-xs py-3 rounded-xl pixel-btn flex items-center justify-center gap-2">
-                                <span>🎟️ SHOW DIGITAL E-TICKET</span>
-                            </button>
-                        </div>
-                    `;
-                } else {
-                    resultsContainer.innerHTML = `
-                        <div class="pixel-card rounded-2xl p-6 text-center text-pink-300">
-                            <div class="text-3xl mb-2">👾❌</div>
-                            <div class="font-pixel text-xs mb-1">PLAYER NOT FOUND</div>
-                            <div class="text-xs text-slate-400">ไม่พบข้อมูลการลงทะเบียนในระบบ</div>
-                        </div>
-                    `;
+                    if (result.status === 'success' && result.data) {
+                        foundTicket = result.data;
+                    }
+                } catch (err) {
+                    console.error('Search worker error:', err);
                 }
-            } catch (err) {
-                console.error('Search error:', err);
-                resultsContainer.innerHTML = `<div class="text-center py-4 text-red-400 font-pixel text-xs">ERROR CONNECTING TO SERVER</div>`;
+            }
+
+            // Fallback search in LocalStorage Demo Cache
+            if (!foundTicket) {
+                const localTickets = JSON.parse(localStorage.getItem('registered_tickets') || '[]');
+                const cleanQuery = query.toLowerCase();
+                const matched = localTickets.find(t => 
+                    (t.regId && t.regId.toLowerCase() === cleanQuery) ||
+                    (t.email && t.email.toLowerCase() === cleanQuery) ||
+                    (t.phone && t.phone.toString().replace(/^'/, '').toLowerCase() === cleanQuery)
+                );
+
+                if (matched) {
+                    foundTicket = matched;
+                }
+            }
+
+            if (foundTicket) {
+                renderSearchResult(foundTicket);
+            } else {
+                resultsContainer.innerHTML = `
+                    <div class="pixel-card rounded-2xl p-6 text-center text-pink-300">
+                        <div class="text-3xl mb-2">👾❌</div>
+                        <div class="font-pixel text-xs mb-1">PLAYER NOT FOUND</div>
+                        <div class="text-xs text-slate-400 mt-2">ไม่พบข้อมูลการลงทะเบียนสำหรับ "${query}"</div>
+                        <div class="text-[11px] text-amber-300/80 mt-2">💡 ทิป: ลองกดลงทะเบียนใหม่ในแท็บแรกก่อน แล้วลองค้นหาด้วยเบอร์โทรหรืออีเมลอีกครั้งครับ</div>
+                    </div>
+                `;
             }
         }
 
-        // Custom Notification Toast
-        function showCustomToast(message, type = 'info') {
-            const toast = document.createElement('div');
-            const bgClass = type === 'error' ? 'bg-red-600 text-white' : (type === 'success' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-white');
-            const icon = type === 'error' ? 'fa-triangle-exclamation' : (type === 'success' ? 'fa-circle-check' : 'fa-circle-info');
+        function renderSearchResult(d) {
+            const resultsContainer = document.getElementById('searchResults');
+            const queueFormatted = `#${String(d.queueNumber || 1).padStart(3, '0')}`;
 
-            toast.className = `fixed bottom-5 right-5 z-50 ${bgClass} px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 text-sm transition-all transform translate-y-10 opacity-0`;
-            toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
-            
-            document.body.appendChild(toast);
+            resultsContainer.innerHTML = `
+                <div class="pixel-card rounded-2xl p-5 sm:p-6 text-white text-left transition-all">
+                    
+                    <!-- Pixel Header Banner -->
+                    <div class="flex justify-between items-center border-b-2 border-dashed border-pink-400/40 pb-3 mb-4">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">👾</span>
+                            <span class="font-pixel text-[11px] sm:text-xs text-pink-300 tracking-wider">EVENT PASS [8-BIT]</span>
+                        </div>
+                        <span class="bg-emerald-400 text-slate-900 font-pixel text-[9px] px-2 py-0.5 rounded pixel-badge font-bold flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-slate-900 pixel-pulse"></span> VERIFIED
+                        </span>
+                    </div>
 
-            setTimeout(() => {
-                toast.classList.remove('translate-y-10', 'opacity-0');
-            }, 10);
+                    <!-- Big Queue Number & Reg ID -->
+                    <div class="bg-slate-900/90 border-2 border-indigo-400/50 rounded-xl p-3 mb-4 flex justify-between items-center">
+                        <div>
+                            <span class="block font-pixel text-[9px] text-indigo-300 uppercase">QUEUE NO. / ลำดับคิว</span>
+                            <span class="font-pixel text-2xl sm:text-3xl text-yellow-300 tracking-wider">${queueFormatted}</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="block font-pixel text-[9px] text-slate-400">PLAYER ID</span>
+                            <span class="font-pixel text-xs sm:text-sm text-pink-400">${d.regId}</span>
+                        </div>
+                    </div>
 
-            setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-2');
-                setTimeout(() => toast.remove(), 300);
-            }, 3500);
+                    <!-- Full User Information Details -->
+                    <div class="space-y-2.5 text-xs sm:text-sm mb-5 text-slate-200">
+                        <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
+                            <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-user text-pink-400 text-xs"></i> ชื่อ-นามสกุล:</span>
+                            <span class="font-semibold text-white">${d.fullname}</span>
+                        </div>
+
+                        <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
+                            <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-clock text-yellow-400 text-xs"></i> เวลาลงทะเบียน:</span>
+                            <span class="font-mono text-yellow-200 text-xs">${d.timestamp || d.registeredAt}</span>
+                        </div>
+
+                        <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
+                            <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-building text-cyan-400 text-xs"></i> สังกัด/หน่วยงาน:</span>
+                            <span class="text-slate-200 truncate max-w-[180px]">${d.organization || '-'}</span>
+                        </div>
+
+                        <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
+                            <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-gamepad text-emerald-400 text-xs"></i> รอบกิจกรรม:</span>
+                            <span class="text-emerald-300 font-medium truncate max-w-[180px]">${d.session}</span>
+                        </div>
+
+                        <div class="flex justify-between items-center bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700/50">
+                            <span class="text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-utensils text-orange-400 text-xs"></i> อาหาร:</span>
+                            <span class="text-slate-300">${d.dietary}</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 pt-1 text-xs text-slate-400">
+                            <span class="truncate"><i class="fa-solid fa-envelope mr-1 text-indigo-400"></i> ${d.email}</span>
+                            <span class="text-right truncate"><i class="fa-solid fa-phone mr-1 text-indigo-400"></i> ${d.phone}</span>
+                        </div>
+                    </div>
+
+                    <!-- Retro Action Button -->
+                    <button onclick="showTicketModal({regId:'${d.regId}', queueNumber:${d.queueNumber || 1}, registeredAt:'${d.timestamp || d.registeredAt}', fullname:'${d.fullname}', email:'${d.email}', phone:'${d.phone}', organization:'${d.organization}', session:'${d.session}'})" 
+                        class="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-pixel text-xs py-3 rounded-xl pixel-btn flex items-center justify-center gap-2">
+                        <span>🎟️ SHOW DIGITAL E-TICKET</span>
+                    </button>
+                </div>
+            `;
         }
-    </script>
-</body>
-</html>
+
+        showTicketModal(data) {
