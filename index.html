@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ลงทะเบียนเข้าร่วมกิจกรรม - Event Registration</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Kanit & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- QRCode.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Canvas Confetti Library -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Kanit', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f5ff',
+                            100: '#e0ebff',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #311042 100%);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-800 font-sans min-h-screen flex flex-col justify-between selection:bg-brand-500 selection:text-white">
+
+    <!-- Header / Navbar -->
+    <header class="w-full bg-slate-900/80 backdrop-blur-md border-b border-slate-800 fixed top-0 z-40 text-white">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/30">
+                    <i class="fa-solid font-bold fa-calendar-check text-xl text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">Tech Connect 2026</h1>
+                    <p class="text-xs text-slate-400">งานสัมมนาและเทคโนโลยีแห่งปี</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs px-3 py-1 rounded-full">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    ระบบเปิดลงทะเบียน
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <main class="relative pt-24 pb-12 px-4 flex-grow gradient-bg flex items-center justify-center overflow-hidden">
+        <!-- Background Light Orbs -->
+        <div class="absolute top-1/4 left-10 w-72 h-72 bg-blue-600/20 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute bottom-10 right-10 w-96 h-96 bg-purple-600/20 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="max-w-3xl w-full relative z-10">
+            
+            <!-- Navigation Tabs -->
+            <div class="flex bg-slate-800/80 p-1.5 rounded-2xl mb-6 border border-slate-700/60 shadow-xl max-w-md mx-auto">
+                <button id="tab-register-btn" onclick="switchTab('register')" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition flex items-center justify-center gap-2 bg-brand-600 text-white shadow">
+                    <i class="fa-solid fa-pen-to-square"></i> ลงทะเบียน
+                </button>
+                <button id="tab-search-btn" onclick="switchTab('search')" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition flex items-center justify-center gap-2 text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-magnifying-glass"></i> ตรวจสอบตั๋ว
+                </button>
+            </div>
+
+            <!-- SECTION 1: REGISTRATION FORM -->
+            <div id="section-register" class="glass-card rounded-3xl p-6 sm:p-8 shadow-2xl transition-all">
+                <div class="text-center mb-8">
+                    <span class="bg-brand-100 text-brand-700 text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider">
+                        เปิดรับลงทะเบียนฟรี
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-2">แบบฟอร์มลงทะเบียนเข้าร่วมงาน</h2>
+                    <p class="text-slate-500 text-sm mt-1">กรุณากรอกข้อมูลเพื่อสำรองที่นั่งเข้าร่วมกิจกรรม</p>
+                </div>
+
+                <form id="registrationForm" onsubmit="handleRegisterSubmit(event)" class="space-y-5">
+                    <!-- Full Name -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">ชื่อ - นามสกุล <span class="text-red-500">*</span></label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                <i class="fa-solid fa-user"></i>
+                            </span>
+                            <input type="text" id="fullname" required placeholder="นาย สมชาย ใจดี" 
+                                class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition text-sm">
+                        </div>
+                    </div>
+
+                    <!-- Email & Phone Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">อีเมล <span class="text-red-500">*</span></label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fa-solid fa-envelope"></i>
+                                </span>
+                                <input type="email" id="email" required placeholder="somchai@example.com" 
+                                    class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition text-sm">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">เบอร์โทรศัพท์ <span class="text-red-500">*</span></label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fa-solid fa-phone"></i>
+                                </span>
+                                <input type="tel" id="phone" required placeholder="0812345678" pattern="[0-9]{9,10}" title="กรุณากรอกเบอร์โทรศัพท์ 9-10 หลัก"
+                                    class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition text-sm">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Organization -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">หน่วยงาน / โรงเรียน / บริษัท</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                <i class="fa-solid fa-building"></i>
+                            </span>
+                            <input type="text" id="organization" placeholder="ระบุสังกัดหรือหน่วยงานของคุณ" 
+                                class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition text-sm">
+                        </div>
+                    </div>
+
+                    <!-- Workshop Selection -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">เลือกรอบกิจกรรมที่ต้องการ <span class="text-red-500">*</span></label>
+                        <div class="grid grid-cols-1 gap-3">
+                            <label class="relative flex items-center p-3.5 border border-slate-200 rounded-xl cursor-pointer hover:bg-brand-50/50 transition bg-slate-50">
+                                <input type="radio" name="session" value="รอบเช้า: AI & Cloud Computing (09:00 - 12:00 น.)" required class="text-brand-600 focus:ring-brand-500 h-4 w-4">
+                                <div class="ml-3">
+                                    <span class="block text-sm font-medium text-slate-900">รอบเช้า (09:00 - 12:00 น.)</span>
+                                    <span class="block text-xs text-slate-500">หัวข้อ: AI & Cloud Computing Innovations</span>
+                                </div>
+                            </label>
+                            <label class="relative flex items-center p-3.5 border border-slate-200 rounded-xl cursor-pointer hover:bg-brand-50/50 transition bg-slate-50">
+                                <input type="radio" name="session" value="รอบบ่าย: Web3 & Cybersecurity (13:30 - 16:30 น.)" class="text-brand-600 focus:ring-brand-500 h-4 w-4">
+                                <div class="ml-3">
+                                    <span class="block text-sm font-medium text-slate-900">รอบบ่าย (13:30 - 16:30 น.)</span>
+                                    <span class="block text-xs text-slate-500">หัวข้อ: Cybersecurity & Future Web Tech</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Dietary Restrictions -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">การรับประทานอาหาร / แพ้อาหาร</label>
+                        <select id="dietary" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none transition text-sm text-slate-700">
+                            <option value="ทั่วไป (ไม่มีข้อจำกัด)">ทั่วไป (ไม่มีข้อจำกัด)</option>
+                            <option value="มังสวิรัติ">อาหารมังสวิรัติ (Vegetarian)</option>
+                            <option value="ฮาลาล">อาหารฮาลาล (Halal)</option>
+                            <option value="แพ้อาหารทะเล/ถั่ว">แพ้อาหารทะเล / ถั่ว / นม</option>
+                        </select>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div class="pt-4">
+                        <button type="submit" id="submitBtn" class="w-full bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-semibold py-3.5 px-6 rounded-xl shadow-lg shadow-brand-500/30 hover:shadow-brand-500/50 transition duration-200 flex items-center justify-center gap-2">
+                            <span id="btnText"><i class="fa-solid fa-paper-plane mr-1"></i> ยืนยันลงทะเบียน</span>
+                            <span id="btnSpinner" class="hidden">
+                                <i class="fa-solid fa-circle-notch fa-spin"></i> กำลังบันทึกข้อมูล...
+                            </span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- SECTION 2: LOOKUP / TICKET SEARCH -->
+            <div id="section-search" class="glass-card rounded-3xl p-6 sm:p-8 shadow-2xl hidden">
+                <div class="text-center mb-6">
+                    <h2 class="text-2xl font-bold text-slate-900">ค้นหาตั๋วลงทะเบียน</h2>
+                    <p class="text-slate-500 text-sm mt-1">กรอกอีเมลหรือเบอร์โทรศัพท์ที่ใช้ลงทะเบียนเพื่อดึงตั๋วของคุณ</p>
+                </div>
+
+                <div class="space-y-4 max-w-md mx-auto">
+                    <div class="relative">
+                        <input type="text" id="searchInput" placeholder="เช่น 0812345678 หรือ somchai@example.com" 
+                            class="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-sm">
+                        <button onclick="handleSearchTicket()" class="absolute right-2 top-2 bg-brand-600 text-white w-8 h-8 rounded-lg flex items-center justify-center hover:bg-brand-700 transition">
+                            <i class="fa-solid fa-search"></i>
+                        </button>
+                    </div>
+                    <div id="searchResults" class="mt-4"></div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- MODAL: DIGITAL TICKET / PASS -->
+    <div id="ticketModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl transform transition-all scale-95 opacity-0 duration-300" id="ticketContent">
+            <!-- Ticket Top Header -->
+            <div class="bg-gradient-to-r from-brand-600 to-indigo-600 p-6 text-white text-center relative">
+                <button onclick="closeTicketModal()" class="absolute top-4 right-4 text-white/80 hover:text-white text-xl">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+                <div class="inline-block p-2 bg-white/20 rounded-full mb-2">
+                    <i class="fa-solid fa-ticket text-2xl"></i>
+                </div>
+                <h3 class="text-xl font-bold">บัตรเข้าร่วมกิจกรรม (E-Ticket)</h3>
+                <p class="text-xs text-brand-100 mt-1">Tech Connect 2026</p>
+            </div>
+
+            <!-- Ticket Body -->
+            <div class="p-6 space-y-4">
+                <div class="text-center">
+                    <div id="qrcode" class="flex justify-center p-3 bg-slate-50 border border-slate-100 rounded-2xl w-44 h-44 mx-auto items-center"></div>
+                    <p class="text-xs text-slate-400 mt-2">รหัสลงทะเบียน: <span id="ticketRegId" class="font-mono font-bold text-slate-700"></span></p>
+                </div>
+
+                <div class="border-t border-dashed border-slate-200 pt-4 space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">ชื่อผู้เข้าร่วม:</span>
+                        <span id="ticketName" class="font-semibold text-slate-800"></span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">อีเมล:</span>
+                        <span id="ticketEmail" class="text-slate-700"></span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">เบอร์โทรศัพท์:</span>
+                        <span id="ticketPhone" class="text-slate-700"></span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">รอบที่เลือก:</span>
+                        <span id="ticketSession" class="font-medium text-brand-600 text-right max-w-[200px] truncate"></span>
+                    </div>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 flex items-start gap-2">
+                    <i class="fa-solid fa-circle-info text-amber-600 mt-0.5"></i>
+                    <span>โปรดแสดง QR Code นี้บริเวณจุดลงทะเบียนหน้างานเพื่อรับเอกสารและของรางวัล</span>
+                </div>
+
+                <div class="pt-2 flex gap-3">
+                    <button onclick="window.print()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2.5 rounded-xl text-sm transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-print"></i> พิมพ์บัตร
+                    </button>
+                    <button onclick="closeTicketModal()" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white font-medium py-2.5 rounded-xl text-sm transition">
+                        ตกลง
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 📌 ใส่ Web App URL ที่ได้จาก Google Apps Script Deploy ตรงนี้
+        const GAS_URL = 'https://script.google.com/macros/s/AKfycbz0o-zbCJiAyzRfQ0XfHqJuG3iClm7J8IR_K2CX3fcs_nIkfB_tEx8fWu2k3UJrISLMtw/exec';
+
+        // Tab Switching
+        function switchTab(tab) {
+            const regSection = document.getElementById('section-register');
+            const searchSection = document.getElementById('section-search');
+            const regBtn = document.getElementById('tab-register-btn');
+            const searchBtn = document.getElementById('tab-search-btn');
+
+            if (tab === 'register') {
+                regSection.classList.remove('hidden');
+                searchSection.classList.add('hidden');
+                regBtn.className = "flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition flex items-center justify-center gap-2 bg-brand-600 text-white shadow";
+                searchBtn.className = "flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition flex items-center justify-center gap-2 text-slate-400 hover:text-white";
+            } else {
+                regSection.classList.add('hidden');
+                searchSection.classList.remove('hidden');
+                searchBtn.className = "flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition flex items-center justify-center gap-2 bg-brand-600 text-white shadow";
+                regBtn.className = "flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition flex items-center justify-center gap-2 text-slate-400 hover:text-white";
+            }
+        }
+
+        async function handleRegisterSubmit(event) {
+            event.preventDefault();
+
+            if (!GAS_URL || GAS_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
+                showCustomToast('กรุณาระบุ GAS_URL ในโค้ด index.html ให้ถูกต้องก่อนใช้งาน', 'error');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            const btnText = document.getElementById('btnText');
+            const btnSpinner = document.getElementById('btnSpinner');
+
+            // Form Fields
+            const fullname = document.getElementById('fullname').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const phone = document.getElementById('phone').value.trim();
+            const organization = document.getElementById('organization').value.trim();
+            const session = document.querySelector('input[name="session"]:checked')?.value || '';
+            const dietary = document.getElementById('dietary').value;
+
+            const payload = {
+                action: 'register',
+                fullname,
+                email,
+                phone,
+                organization,
+                session,
+                dietary
+            };
+
+            // Loading state UI
+            submitBtn.disabled = true;
+            btnText.classList.add('hidden');
+            btnSpinner.classList.remove('hidden');
+
+            try {
+                // Send data using text/plain payload to avoid CORS preflight options check issues in GAS
+                const response = await fetch(GAS_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    // Trigger confetti burst
+                    confetti({
+                        particleCount: 100,
+                        spread: 70,
+                        origin: { y: 0.6 }
+                    });
+
+                    // Reset form
+                    document.getElementById('registrationForm').reset();
+
+                    // Show ticket
+                    showTicketModal({
+                        regId: result.regId,
+                        fullname,
+                        email,
+                        phone,
+                        session
+                    });
+                } else {
+                    showCustomToast(result.message || 'เกิดข้อผิดพลาดในการบันทึกข้อมูล', 'error');
+                }
+
+            } catch (err) {
+                console.error('Submission Error:', err);
+                showCustomToast('ไม่สามารถเชื่อมต่อกับระบบได้ กรุณาตรวจสอบ URL หรือเครือข่าย', 'error');
+            } finally {
+                submitBtn.disabled = false;
+                btnText.classList.remove('hidden');
+                btnSpinner.classList.add('hidden');
+            }
+        }
+
+        // Modal & QR Code Render
+        function showTicketModal(data) {
+            document.getElementById('ticketRegId').innerText = data.regId;
+            document.getElementById('ticketName').innerText = data.fullname;
+            document.getElementById('ticketEmail').innerText = data.email;
+            document.getElementById('ticketPhone').innerText = data.phone;
+            document.getElementById('ticketSession').innerText = data.session;
+
+            // Generate QR Code
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+            
+            new QRCode(qrContainer, {
+                text: JSON.stringify({ regId: data.regId, email: data.email }),
+                width: 140,
+                height: 140,
+                colorDark : "#1e1b4b",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+
+            const modal = document.getElementById('ticketModal');
+            const content = document.getElementById('ticketContent');
+            
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeTicketModal() {
+            const modal = document.getElementById('ticketModal');
+            const content = document.getElementById('ticketContent');
+            
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 200);
+        }
+
+        async function handleSearchTicket() {
+            const query = document.getElementById('searchInput').value.trim();
+            const resultsContainer = document.getElementById('searchResults');
+
+            if (!query) {
+                showCustomToast('กรุณากรอกอีเมลหรือเบอร์โทรศัพท์ที่ต้องการค้นหา', 'error');
+                return;
+            }
+
+            if (!GAS_URL || GAS_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
+                showCustomToast('กรุณาระบุ GAS_URL ในโค้ดก่อนค้นหา', 'error');
+                return;
+            }
+
+            resultsContainer.innerHTML = `<div class="text-center py-4 text-slate-500 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังค้นหาข้อมูล...</div>`;
+
+            try {
+                const response = await fetch(`${GAS_URL}?action=search&query=${encodeURIComponent(query)}`);
+                const result = await response.json();
+
+                if (result.status === 'success' && result.data) {
+                    const data = result.data;
+                    resultsContainer.innerHTML = `
+                        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm text-left space-y-2">
+                            <div class="flex justify-between items-center border-b pb-2">
+                                <span class="font-bold text-slate-800">${data.fullname}</span>
+                                <span class="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">ลงทะเบียนแล้ว</span>
+                            </div>
+                            <p class="text-xs text-slate-600"><i class="fa-solid fa-id-badge w-4 text-brand-500"></i> ${data.regId}</p>
+                            <p class="text-xs text-slate-600"><i class="fa-solid fa-clock w-4 text-brand-500"></i> ${data.session}</p>
+                            <button onclick="showTicketModal({regId:'${data.regId}', fullname:'${data.fullname}', email:'${data.email}', phone:'${data.phone}', session:'${data.session}'})" 
+                                class="w-full mt-2 bg-brand-50 hover:bg-brand-100 text-brand-600 font-medium py-2 rounded-xl text-xs transition flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-qrcode"></i> แสดงตั๋ว E-Ticket
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    resultsContainer.innerHTML = `<div class="text-center py-4 text-red-500 text-sm"><i class="fa-solid fa-circle-exclamation mr-1"></i>ไม่พบข้อมูลการลงทะเบียน</div>`;
+                }
+            } catch (err) {
+                console.error('Search error:', err);
+                resultsContainer.innerHTML = `<div class="text-center py-4 text-red-500 text-sm">เกิดข้อผิดพลาดในการเชื่อมต่อข้อมูล</div>`;
+            }
+        }
+
+        // Custom Notification Toast
+        function showCustomToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-red-600 text-white' : (type === 'success' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-white');
+            const icon = type === 'error' ? 'fa-triangle-exclamation' : (type === 'success' ? 'fa-circle-check' : 'fa-circle-info');
+
+            toast.className = `fixed bottom-5 right-5 z-50 ${bgClass} px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 text-sm transition-all transform translate-y-10 opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
+            
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-10', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
